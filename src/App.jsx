@@ -411,7 +411,7 @@ function Whiteboard({ resetKey, onSubmit, disabled }) {
             className="w-full h-full block touch-none select-none cursor-crosshair"
           />
           {!hasDrawn && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-slate-300 font-bold text-lg select-none">
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-slate-400 font-bold text-xl select-none">
               Escreva ou desenhe aqui ✍️
             </div>
           )}
@@ -431,7 +431,7 @@ function Whiteboard({ resetKey, onSubmit, disabled }) {
                     setColor(c.hex);
                   }}
                   aria-label={c.label}
-                  className={`w-8 h-8 rounded-full ${c.bg} transition ${
+                  className={`w-10 h-10 rounded-full ${c.bg} transition ${
                     active ? 'ring-2 ring-offset-2 ring-cyan-500 scale-105' : 'opacity-75'
                   }`}
                 />
@@ -444,7 +444,7 @@ function Whiteboard({ resetKey, onSubmit, disabled }) {
               type="button"
               onClick={() => setIsEraser((v) => !v)}
               title="Borracha"
-              className={`w-9 h-9 rounded-xl flex items-center justify-center border active:scale-95 transition ${
+              className={`w-11 h-11 rounded-xl flex items-center justify-center border active:scale-95 transition ${
                 isEraser
                   ? 'bg-cyan-50 border-cyan-400 text-cyan-700 ring-2 ring-cyan-400/50'
                   : 'bg-slate-100 border-slate-200 text-slate-700'
@@ -456,7 +456,7 @@ function Whiteboard({ resetKey, onSubmit, disabled }) {
               type="button"
               onClick={handleUndo}
               title="Desfazer"
-              className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center active:scale-95 transition"
+              className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center active:scale-95 transition"
             >
               <Undo2 size={18} />
             </button>
@@ -464,7 +464,7 @@ function Whiteboard({ resetKey, onSubmit, disabled }) {
               type="button"
               onClick={clearBoard}
               title="Limpar tudo"
-              className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center active:scale-95 transition"
+              className="w-11 h-11 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center active:scale-95 transition"
             >
               <Trash2 size={18} />
             </button>
@@ -959,7 +959,7 @@ export default function App() {
   // =====================================================================
   return (
     <div
-      className="min-h-[100dvh] text-slate-800 antialiased"
+      className="min-h-[100dvh] w-full max-w-full overflow-x-hidden text-slate-800 antialiased"
       style={{
         background: 'linear-gradient(180deg, #e0f7fa 0%, #f0fdfa 55%, #ffffff 100%)',
       }}
@@ -1003,7 +1003,7 @@ export default function App() {
       </div>
 
       {/* Container Mobile-First */}
-      <div className="mx-auto min-h-[100dvh] max-w-md flex flex-col px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      <div className="mx-auto min-h-[100dvh] w-full max-w-md flex flex-col px-4 pt-[calc(0.75rem_+_env(safe-area-inset-top))] pb-[calc(2rem_+_env(safe-area-inset-bottom))]">
         {/* ============================================================= */}
         {/* TELA 1: INÍCIO                                                */}
         {/* ============================================================= */}
@@ -1066,7 +1066,7 @@ export default function App() {
               )}
             </div>
 
-            <div className="text-center mt-6 text-[11px] text-slate-400 font-medium">
+            <div className="text-center mt-6 text-xs text-slate-400 font-medium">
               {authStatus}
             </div>
           </section>
@@ -1180,7 +1180,7 @@ export default function App() {
                 <h2 className="font-bold text-sm text-slate-800 flex items-center gap-1.5">
                   <Users size={16} className="text-teal-600" /> Jogadores ({players.length})
                 </h2>
-                <span className="text-[11px] font-semibold text-teal-600 bg-teal-50 px-2.5 py-0.5 rounded-full">
+                <span className="text-xs font-semibold text-teal-600 bg-teal-50 px-2.5 py-0.5 rounded-full">
                   Ao vivo • Sem limite
                 </span>
               </div>
@@ -1205,7 +1205,7 @@ export default function App() {
                           <p className="font-bold text-sm text-slate-800 truncate">
                             {p.name}{' '}
                             {isPlayerHost && (
-                              <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full ml-1">
+                              <span className="text-xs bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full ml-1">
                                 Anfitrião
                               </span>
                             )}
@@ -1257,25 +1257,20 @@ export default function App() {
         {roomData && ['playing', 'judging', 'scoreboard'].includes(roomData.phase) && (
           <section className="flex-1 flex flex-col gap-3">
             {/* Cabeçalho fixo */}
-            <header className="sticky top-0 z-30 -mx-4 px-4 py-2.5 bg-white/90 backdrop-blur-md border-b border-cyan-100 flex items-center justify-between shadow-sm">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">
-                    {isHost ? (amIPlaying ? 'Anfitrião • Jogando' : 'Anfitrião • Juiz') : 'Jogador'}
+            <header className="sticky top-0 z-30 -mx-4 px-4 py-2.5 bg-white/90 backdrop-blur-md border-b border-cyan-100 shadow-sm flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="shrink-0 whitespace-nowrap text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">
+                    {isHost ? (amIPlaying ? 'Anfitrião' : 'Juiz') : 'Jogador'}
                   </span>
-                  <span className="font-bold text-sm text-slate-800 truncate">
+                  <span className="font-bold text-base text-slate-800 truncate">
                     {me?.name || myName || 'Anfitrião'}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 font-medium">
-                  Sala <strong className="text-teal-700">{roomCode}</strong> • Rodada {roomData.round || 1}
-                </p>
-              </div>
 
-              <div className="flex items-center gap-1.5">
                 {amIPlaying && (
-                  <div className="flex items-center gap-1 bg-cyan-50 border border-cyan-200 px-3 py-1.5 rounded-full shadow-sm">
-                    <span className="font-bold text-teal-800 text-sm">{me?.fish || 0}</span>
+                  <div className="flex items-center gap-1 bg-cyan-50 border border-cyan-200 px-3 py-1 rounded-full shadow-sm shrink-0">
+                    <span className="font-bold text-teal-800 text-base">{me?.fish || 0}</span>
                     <span
                       className="text-base leading-none inline-block"
                       style={fishPop ? { animation: 'sfFishPop 0.6s ease-out' } : undefined}
@@ -1284,15 +1279,22 @@ export default function App() {
                     </span>
                   </div>
                 )}
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-slate-500 font-medium truncate">
+                  Sala <strong className="text-teal-700">{roomCode}</strong> • Rodada {roomData.round || 1}
+                  {isHost && amIPlaying ? ' • no jogo' : ''}
+                </p>
                 {isHost && (
-                  <>
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => setShowQrModal(true)}
                       className="bg-cyan-50 hover:bg-cyan-100 text-teal-700 border border-cyan-200 p-2 rounded-full"
                       title="QR Code da sala"
                     >
-                      <QrCode size={16} />
+                      <QrCode size={17} />
                     </button>
                     <button
                       type="button"
@@ -1300,9 +1302,9 @@ export default function App() {
                       className="bg-slate-100 hover:bg-slate-200 text-slate-700 p-2 rounded-full"
                       title="Gerenciar perguntas"
                     >
-                      <BookOpen size={16} />
+                      <BookOpen size={17} />
                     </button>
-                  </>
+                  </div>
                 )}
               </div>
             </header>
@@ -1310,14 +1312,14 @@ export default function App() {
             {/* Card da Pergunta */}
             <div className="bg-gradient-to-br from-orange-400 via-orange-500 to-rose-400 text-white rounded-3xl p-4 shadow-md shadow-orange-500/20">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-orange-100">
+                <span className="text-xs font-bold uppercase tracking-widest text-orange-100">
                   Pergunta da Rodada
                 </span>
                 {isHost && roomData.phase === 'playing' && (
                   <button
                     type="button"
                     onClick={handleSkipQuestion}
-                    className="bg-white/25 hover:bg-white/35 text-white text-[11px] font-bold px-2.5 py-1 rounded-full transition flex items-center gap-1 active:scale-95"
+                    className="bg-white/25 hover:bg-white/35 text-white text-xs font-bold px-2.5 py-1 rounded-full transition flex items-center gap-1 active:scale-95"
                   >
                     <RefreshCw size={12} /> Trocar
                   </button>
@@ -1418,7 +1420,7 @@ export default function App() {
             {/* FASE: APURAÇÃO (Anfitrião) */}
             {roomData.phase === 'judging' && isHost && (
               <div className="flex flex-col gap-3">
-                <div className="bg-cyan-50 border border-cyan-200 rounded-2xl px-3.5 py-2 text-xs text-teal-900 font-medium flex items-center justify-between">
+                <div className="bg-cyan-50 border border-cyan-200 rounded-2xl px-3.5 py-2.5 text-sm text-teal-900 font-medium flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <span>
                     Dê <strong>+1 🐟</strong> para quem fugiu do fluxo!
                   </span>
@@ -1437,7 +1439,7 @@ export default function App() {
                       >
                         <div className="flex items-center justify-between mb-1 px-0.5">
                           <span className="font-bold text-xs text-slate-800 truncate">{p.name}</span>
-                          <span className="text-[11px] font-bold text-teal-700 shrink-0">
+                          <span className="text-xs font-bold text-teal-700 shrink-0">
                             {p.fish || 0} 🐟
                           </span>
                         </div>
@@ -1449,7 +1451,7 @@ export default function App() {
                               className="w-full h-full object-contain"
                             />
                           ) : (
-                            <span className="text-[11px] text-slate-300 font-medium">
+                            <span className="text-sm text-slate-400 font-semibold">
                               Sem resposta
                             </span>
                           )}
@@ -1458,14 +1460,14 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => handleAdjustFish(p.id, -1)}
-                            className="py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs active:scale-95 transition"
+                            className="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm active:scale-95 transition"
                           >
                             -1
                           </button>
                           <button
                             type="button"
                             onClick={() => handleAdjustFish(p.id, 1)}
-                            className="py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs active:scale-95 transition"
+                            className="py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm active:scale-95 transition"
                           >
                             +1 🐟
                           </button>
@@ -1529,7 +1531,7 @@ export default function App() {
                           </span>
                           <span className="font-bold text-sm text-slate-800">{p.name}</span>
                           {(p.roundFishDelta || 0) > 0 && (
-                            <span className="text-[10px] font-bold bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded-full">
+                            <span className="text-xs font-bold bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded-full">
                               +{p.roundFishDelta}
                             </span>
                           )}
@@ -1550,14 +1552,14 @@ export default function App() {
                         key={p.id}
                         className="bg-slate-50 rounded-xl p-1.5 border border-slate-200"
                       >
-                        <p className="text-[11px] font-bold text-slate-700 truncate px-1 mb-1">
+                        <p className="text-xs font-bold text-slate-700 truncate px-1 mb-1">
                           {p.name}
                         </p>
                         <div className="aspect-square bg-white rounded-lg overflow-hidden border border-slate-100 flex items-center justify-center">
                           {p.drawing ? (
                             <img src={p.drawing} alt={p.name} className="w-full h-full object-contain" />
                           ) : (
-                            <span className="text-[10px] text-slate-300">Sem desenho</span>
+                            <span className="text-xs text-slate-400 font-medium">Sem desenho</span>
                           )}
                         </div>
                       </div>
@@ -1781,11 +1783,11 @@ export default function App() {
                 onClick={handleAddCustomQuestion}
                 className="px-4 py-2.5 rounded-2xl bg-teal-600 text-white font-bold text-sm shrink-0"
               >
-                + Add
+                + Adicionar
               </button>
             </div>
 
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
               Perguntas personalizadas desta sala
             </p>
 
