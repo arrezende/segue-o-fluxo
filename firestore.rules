@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Estrutura usada pelo app:
+    // artifacts/{appId}/public/data/sf_rooms/{sala}
+    // artifacts/{appId}/public/data/sf_rooms/{sala}/players/{uid}
+    //
+    // Exigimos login anônimo (signInAnonymously) — o app já faz isso sozinho.
+    match /artifacts/{appId}/public/data/sf_rooms/{sala} {
+      allow read, create: if request.auth != null;
+      allow update: if request.auth != null
+        && (resource.data.hostId == request.auth.uid || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['customQuestions']));
+      allow delete: if request.auth != null && resource.data.hostId == request.auth.uid;
+
+      match /players/{uid} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null && request.auth.uid == uid;
+        allow update: if request.auth != null && (
+          request.auth.uid == uid
+          || request.auth.uid == get(/databases/$(database)/documents/artifacts/$(appId)/public/data/sf_rooms/$(sala)).data.hostId
+        );
+        allow delete: if request.auth != null && (
+          request.auth.uid == uid
+          || request.auth.uid == get(/databases/$(database)/documents/artifacts/$(appId)/public/data/sf_rooms/$(sala)).data.hostId
+        );
+      }
+    }
+  }
+}
