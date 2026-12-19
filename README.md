@@ -12,6 +12,8 @@ React + Vite + Tailwind CSS, mobile-first, multiplayer em tempo real via Firebas
 - **Lousa digital** em HTML5 Canvas com Pointer Events (dedo/mouse), 4 cores, borracha, desfazer e limpar; limpa sozinha a cada nova rodada/pergunta.
 - **Painel de apuração** em grade 2 colunas, placar ao vivo, pódio com confete e "Nova Partida" na mesma sala.
 - Sem login e sem limite de jogadores.
+- **Webapp instalável (PWA)**: adicione à tela de início e abre em tela cheia sem barra do navegador; inclui botão "Instalar como app" quando o navegador oferece a instalação, ícone próprio e funciona com o app-shell em cache (o multiplayer continua precisando de internet).
+- **Retoma a sala após recarregar**: se você atualizar a página ou trocar de app no celular, volta direto para o lobby/lousa da mesma sala.
 
 ## Rodando localmente
 
@@ -58,13 +60,27 @@ O projeto inclui `Dockerfile` (build com Node + serving com Nginx).
 
 Alternativamente, como **Static Site** (Nixpacks): comando de build `npm run build`, diretório de publicação `dist`.
 
+## Webapp / PWA
+
+Gerado com [`vite-plugin-pwa`](https://vite-pwa-org.netlify.app/) (manifest + service worker com Workbox, `registerType: 'autoUpdate'`).
+
+- Manifest: `public/` → ícones `icon-192.png`, `icon-512.png` (também maskable) e `apple-touch-icon.png`; `display: standalone`, `theme_color`/`background_color` no `vite.config.js`.
+- Service worker: precacheia o app-shell (`dist/index.html`, JS, CSS, ícones) e faz `navigateFallback` para `/index.html`; não intercepta as chamadas do Firebase.
+- No navegador (Android/Chrome e desktop), aparece o botão **"📲 Instalar como app (tela de início)"** quando o evento `beforeinstallprompt` é disparado.
+- No iOS: Safari → Compartilhar → Adicionar à Tela de Início (usa o `apple-touch-icon` e abre em standalone).
+- Requer HTTPS (o deploy no Coolify já é HTTPS) — em `localhost` também funciona para testes.
+
+Para regerar o build com o PWA, basta `npm run build`; o `vite preview` já serve manifest e service worker.
+
 ## Estrutura
 
 ```
-index.html            entry do Vite
+index.html            entry do Vite (+ metas de PWA/apple-touch-icon)
 src/main.jsx          bootstrap do React
-src/App.jsx           aplicação completa (salas, lousa, apuração, placar)
+src/App.jsx           aplicação completa (salas, lousa, apuração, placar, instalar app)
 src/index.css         diretivas do Tailwind
+public/               ícones do PWA (192/512/apple-touch/favicon)
+vite.config.js        React + VitePWA (manifest e workbox)
 firestore.rules       regras sugeridas do Firestore
 legacy/index.html     versão anterior em HTML puro (referência)
 Dockerfile            build + nginx para deploy

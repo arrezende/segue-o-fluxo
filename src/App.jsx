@@ -508,6 +508,39 @@ export default function App() {
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [showQuestionsModal, setShowQuestionsModal] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
+
+  // PWA: prompt de instalação ("Adicionar à tela de início")
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [isStandalone, setIsStandalone] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setIsStandalone(
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+        window.navigator.standalone === true
+    );
+    const onPrompt = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    try {
+      await installPrompt.userChoice;
+    } catch {
+      // ignore
+    }
+    setInstallPrompt(null);
+  };
   const [hostNameInput, setHostNameInput] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [joinNameInput, setJoinNameInput] = useState('');
@@ -574,6 +607,43 @@ export default function App() {
       }
     }
   }, []);
+
+  // 2.5) Retomar a sala após recarregar a página (ex.: abrir a câmera p/ ler o QR)
+  useEffect(() => {
+    if (!user || roomCode || !db) return;
+    let saved = null;
+    try {
+      saved = JSON.parse(window.sessionStorage.getItem('sf_room') || 'null');
+    } catch {
+      saved = null;
+    }
+    if (!saved?.code) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const snap = await getDoc(getRoomDocRef(saved.code));
+        if (!snap.exists() || cancelled) {
+          window.sessionStorage.removeItem('sf_room');
+          return;
+        }
+        if (snap.data().hostId !== user.uid) {
+          const pSnap = await getDoc(getPlayerDocRef(saved.code, user.uid));
+          if (!pSnap.exists() || cancelled) {
+            window.sessionStorage.removeItem('sf_room');
+            return;
+          }
+        }
+        setMyName(saved.name || '');
+        lastFishRef.current = 0;
+        setRoomCode(saved.code);
+      } catch {
+        // ignore
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, roomCode]);
 
   // 3) Listeners da sala e jogadores
   useEffect(() => {
@@ -691,6 +761,11 @@ export default function App() {
 
       setMyName(name);
       lastFishRef.current = 0;
+      try {
+        window.sessionStorage.setItem('sf_room', JSON.stringify({ code, name }));
+      } catch {
+        // ignore
+      }
       setRoomCode(code);
       setShowCreateModal(false);
     } catch (e) {
@@ -720,6 +795,11 @@ export default function App() {
 
       setMyName(name);
       lastFishRef.current = 0;
+      try {
+        window.sessionStorage.setItem('sf_room', JSON.stringify({ code, name }));
+      } catch {
+        // ignore
+      }
       setRoomCode(code);
       setShowJoinModal(false);
     } catch (e) {
@@ -741,6 +821,11 @@ export default function App() {
     setPlayers([]);
     setHostPeekWaiting(false);
     lastFishRef.current = 0;
+    try {
+      window.sessionStorage.removeItem('sf_room');
+    } catch {
+      // ignore
+    }
   };
 
   const handleToggleHostPlay = async () => {
@@ -918,7 +1003,7 @@ export default function App() {
       </div>
 
       {/* Container Mobile-First */}
-      <div className="mx-auto min-h-[100dvh] max-w-md flex flex-col px-4 pb-8 pt-3">
+      <div className="mx-auto min-h-[100dvh] max-w-md flex flex-col px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]">
         {/* ============================================================= */}
         {/* TELA 1: INÍCIO                                                */}
         {/* ============================================================= */}
@@ -961,6 +1046,16 @@ export default function App() {
               >
                 <Palette size={22} /> Entrar na Sala (Jogador)
               </button>
+
+              {installPrompt && !isStandalone && (
+                <button
+                  type="button"
+                  onClick={handleInstallApp}
+                  className="w-full py-3 px-5 rounded-3xl bg-white border-2 border-teal-500 text-teal-700 font-bold text-base shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-2"
+                >
+                  📲 Instalar como app (tela de início)
+                </button>
+              )}
 
               {!firebaseConfig && (
                 <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900">
@@ -1080,7 +1175,7 @@ export default function App() {
             )}
 
             {/* Lista de jogadores */}
-            <div className="bg-white rounded-3xl p-4 shadow-sm border border-cyan-100 flex-1 flex flex-col">
+            <div className="bg-white rounded-3xl p-4 shadow-sm border border-cyan-100">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="font-bold text-sm text-slate-800 flex items-center gap-1.5">
                   <Users size={16} className="text-teal-600" /> Jogadores ({players.length})
@@ -1125,7 +1220,7 @@ export default function App() {
                             Remover
                           </button>
                         ) : (
-                          <span className="text-sm">🐟</span>
+                          <span className="text-xs font-bold text-teal-700 shrink-0">{p.fish || 0} 🐟</span>
                         )}
                       </div>
                     );
@@ -1144,8 +1239,12 @@ export default function App() {
               </button>
             ) : (
               <div className="bg-white/90 border border-cyan-100 rounded-3xl p-4 text-center shadow-sm">
-                <p className="text-sm font-semibold text-teal-700 animate-pulse">
-                  Aguardando o anfitrião começar a partida...
+                <p className="text-sm font-bold text-teal-700 animate-pulse">
+                  Aguardando {roomData.hostName || 'o anfitrião'} começar a partida...
+                </p>
+                <p className="text-xs text-slate-500 mt-1.5">
+                  Você entrou como <strong className="text-slate-700">{me?.name || myName || 'jogador'}</strong>.
+                  A lousa aparece aqui assim que a partida começar.
                 </p>
               </div>
             )}
