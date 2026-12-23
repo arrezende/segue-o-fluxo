@@ -14,6 +14,9 @@ React + Vite + Tailwind CSS, mobile-first, multiplayer em tempo real via Firebas
 - Sem login e sem limite de jogadores.
 - **Webapp instalável (PWA)**: adicione à tela de início e abre em tela cheia sem barra do navegador; inclui botão "Instalar como app" quando o navegador oferece a instalação, ícone próprio e funciona com o app-shell em cache (o multiplayer continua precisando de internet).
 - **Retoma a sala após recarregar**: se você atualizar a página ou trocar de app no celular, volta direto para o lobby/lousa da mesma sala.
+- **Acompanhamento ao vivo**: durante a rodada o anfitrião vê sempre quantos já enviaram e quantos ainda faltam.
+- **Editar a lousa após enviar**: o jogador tem 5 segundos para reabrir e ajustar a resposta antes de valer.
+- **Empate no pódio**: se mais de um jogador terminar com o menor número de peixes, todos aparecem como campeões juntos.
 
 ## Rodando localmente
 

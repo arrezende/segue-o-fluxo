@@ -266,7 +266,7 @@ function ConfettiOverlay() {
 // =====================================================================
 // 6. COMPONENTE: LOUSA DIGITAL (HTML5 Canvas + Pointer Events)
 // =====================================================================
-function Whiteboard({ resetKey, onSubmit, disabled }) {
+function Whiteboard({ resetKey, onSubmit, disabled, initialDrawing = null }) {
   const canvasRef = useRef(null);
   const historyRef = useRef([]);
   const isDrawingRef = useRef(false);
@@ -317,6 +317,22 @@ function Whiteboard({ resetKey, onSubmit, disabled }) {
   useEffect(() => {
     resizeCanvas();
     clearBoard();
+    if (initialDrawing) {
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext('2d');
+      if (canvas && ctx) {
+        const rect = canvas.getBoundingClientRect();
+        const img = new Image();
+        img.onload = () => {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, rect.width, rect.height);
+          ctx.drawImage(img, 0, 0, rect.width, rect.height);
+          historyRef.current = [initialDrawing];
+          setHasDrawn(true);
+        };
+        img.src = initialDrawing;
+      }
+    }
   }, [resetKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -395,7 +411,7 @@ function Whiteboard({ resetKey, onSubmit, disabled }) {
     tctx.fillStyle = '#ffffff';
     tctx.fillRect(0, 0, size, size);
     tctx.drawImage(canvas, 0, 0, size, size);
-    onSubmit(tmp.toDataURL('image/jpeg', 0.65));
+    onSubmit(tmp.toDataURL('image/jpeg', 0.65), canvas.toDataURL('image/png'));
   };
 
   return (
@@ -509,6 +525,35 @@ export default function App() {
   const [showQuestionsModal, setShowQuestionsModal] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
 
+  // Editar lousa após o envio (janela de 5 segundos)
+  const [editingBoard, setEditingBoard] = useState(false);
+  const [editCountdown, setEditCountdown] = useState(0);
+  const boardBackupRef = useRef(null);
+  const editTimerRef = useRef(null);
+
+  const stopEditWindow = useCallback(() => {
+    if (editTimerRef.current) {
+      clearInterval(editTimerRef.current);
+      editTimerRef.current = null;
+    }
+    setEditCountdown(0);
+  }, []);
+
+  const startEditWindow = useCallback(() => {
+    if (editTimerRef.current) clearInterval(editTimerRef.current);
+    setEditCountdown(5);
+    editTimerRef.current = setInterval(() => {
+      setEditCountdown((sec) => {
+        if (sec <= 1) {
+          clearInterval(editTimerRef.current);
+          editTimerRef.current = null;
+          return 0;
+        }
+        return sec - 1;
+      });
+    }, 1000);
+  }, []);
+
   // PWA: prompt de instalação ("Adicionar à tela de início")
   const [installPrompt, setInstallPrompt] = useState(null);
   const [isStandalone, setIsStandalone] = useState(false);
@@ -607,6 +652,21 @@ export default function App() {
       }
     }
   }, []);
+
+  // Limpa o timer da janela de edição ao desmontar / trocar de rodada
+  useEffect(() => () => {
+    if (editTimerRef.current) clearInterval(editTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (editTimerRef.current) {
+      clearInterval(editTimerRef.current);
+      editTimerRef.current = null;
+    }
+    setEditCountdown(0);
+    setEditingBoard(false);
+    boardBackupRef.current = null;
+  }, [roomData?.round, roomData?.currentQuestion]);
 
   // 2.5) Retomar a sala após recarregar a página (ex.: abrir a câmera p/ ler o QR)
   useEffect(() => {
@@ -713,10 +773,14 @@ export default function App() {
   const amIPlaying = !isHost || roomData?.hostPlays !== false;
   const me = players.find((p) => p.id === user?.uid);
   const submittedCount = players.filter((p) => p.submitted).length;
+  const remaining = Math.max(0, players.length - submittedCount);
   const sortedByFish = useMemo(
     () => [...players].sort((a, b) => (a.fish || 0) - (b.fish || 0)),
     [players]
   );
+  const minFish = sortedByFish.length ? sortedByFish[0].fish || 0 : 0;
+  const winners = sortedByFish.filter((p) => (p.fish || 0) === minFish);
+  const rankOf = (p) => 1 + players.filter((o) => (o.fish || 0) < (p.fish || 0)).length;
 
   // =====================================================================
   // 8. AÇÕES DO JOGO
@@ -906,13 +970,27 @@ export default function App() {
     showToast('Pergunta trocada! Lousas limpas 🧹');
   };
 
-  const handleSubmitBoard = async (dataUrl) => {
+  const handleSubmitBoard = async (dataUrl, fullPng) => {
     if (!user || !roomCode) return;
+    const wasEditing = editingBoard;
+    if (fullPng) boardBackupRef.current = fullPng;
     await updateDoc(getPlayerDocRef(roomCode, user.uid), {
       drawing: dataUrl,
       submitted: true,
     });
-    showToast('Lousa enviada! 🚀');
+    setEditingBoard(false);
+    showToast(wasEditing ? 'Lousa atualizada! 🚀' : 'Lousa enviada! 🚀');
+    startEditWindow();
+  };
+
+  const handleEditBoard = () => {
+    stopEditWindow();
+    setEditingBoard(true);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingBoard(false);
+    startEditWindow();
   };
 
   const handleAdjustFish = async (playerId, delta) => {
@@ -1333,13 +1411,29 @@ export default function App() {
             {/* FASE: RESPONDENDO */}
             {roomData.phase === 'playing' && (
               <>
+                {isHost && (
+                  <div className="bg-white/90 border border-cyan-100 rounded-2xl px-4 py-2.5 shadow-sm flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-teal-800">
+                      📥 {submittedCount}/{players.length} enviaram
+                    </span>
+                    {remaining > 0 ? (
+                      <span className="text-sm font-extrabold text-amber-800 bg-amber-100 border border-amber-200 px-3 py-1 rounded-full">
+                        Faltam {remaining} para enviar
+                      </span>
+                    ) : (
+                      <span className="text-sm font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                        Todos enviaram 🎉
+                      </span>
+                    )}
+                  </div>
+                )}
                 {isHost && (!amIPlaying || hostPeekWaiting) ? (
                   <div className="flex flex-col gap-3">
                     <div className="bg-white rounded-3xl p-4 shadow-sm border border-cyan-100">
                       <div className="flex items-center justify-between mb-3">
                         <h3 className="font-bold text-sm text-slate-800">Status da Rodada</h3>
                         <span className="text-xs font-bold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full">
-                          {submittedCount} / {players.length} enviaram
+                          {submittedCount}/{players.length} enviaram{remaining > 0 ? ` • faltam ${remaining}` : ''}
                         </span>
                       </div>
                       <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -1379,13 +1473,22 @@ export default function App() {
                       </button>
                     )}
                   </div>
-                ) : me?.submitted ? (
+                ) : me?.submitted && !editingBoard ? (
                   <div className="bg-teal-50 border border-teal-200 rounded-3xl p-5 text-center space-y-2">
                     <CheckCircle2 size={36} className="text-teal-600 mx-auto" />
                     <p className="text-base font-bold text-teal-800">Lousa enviada!</p>
                     <p className="text-xs text-teal-600">
                       Aguardando o anfitrião revelar as respostas...
                     </p>
+                    {editCountdown > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleEditBoard}
+                        className="w-full py-3 rounded-2xl bg-white border-2 border-teal-500 text-teal-700 font-bold text-base shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-2"
+                      >
+                        ✏️ Editar minha lousa ({editCountdown}s)
+                      </button>
+                    )}
                     {isHost && (
                       <button
                         type="button"
@@ -1398,10 +1501,23 @@ export default function App() {
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3">
+                    {editingBoard && (
+                      <div className="bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 text-sm text-amber-900 font-semibold flex items-center justify-between gap-2">
+                        <span>✏️ Editando sua lousa — envie de novo para confirmar</span>
+                        <button
+                          type="button"
+                          onClick={handleCancelEdit}
+                          className="text-xs font-bold text-amber-900 underline shrink-0"
+                        >
+                          Voltar
+                        </button>
+                      </div>
+                    )}
                     <Whiteboard
                       resetKey={`${roomData.round}-${roomData.currentQuestion}`}
                       onSubmit={handleSubmitBoard}
                       disabled={false}
+                      initialDrawing={editingBoard ? boardBackupRef.current : null}
                     />
                     {isHost && (
                       <button
@@ -1514,31 +1630,34 @@ export default function App() {
                     <p className="text-xs text-slate-500">Menos peixes = mais perto da vitória! 🐟</p>
                   </div>
                   <div className="space-y-2">
-                    {sortedByFish.map((p, idx) => (
-                      <div
-                        key={p.id}
-                        className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl border ${
-                          idx === 0 ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span
-                            className={`font-bold text-sm w-6 text-center ${
-                              idx === 0 ? 'text-amber-600' : 'text-slate-400'
-                            }`}
-                          >
-                            {idx === 0 ? '👑' : `${idx + 1}º`}
-                          </span>
-                          <span className="font-bold text-sm text-slate-800">{p.name}</span>
-                          {(p.roundFishDelta || 0) > 0 && (
-                            <span className="text-xs font-bold bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded-full">
-                              +{p.roundFishDelta}
+                    {sortedByFish.map((p) => {
+                      const rank = rankOf(p);
+                      return (
+                        <div
+                          key={p.id}
+                          className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl border ${
+                            rank === 1 ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className={`font-bold text-sm w-6 text-center ${
+                                rank === 1 ? 'text-amber-600' : 'text-slate-400'
+                              }`}
+                            >
+                              {rank === 1 ? '👑' : `${rank}º`}
                             </span>
-                          )}
+                            <span className="font-bold text-sm text-slate-800">{p.name}</span>
+                            {(p.roundFishDelta || 0) > 0 && (
+                              <span className="text-xs font-bold bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded-full">
+                                +{p.roundFishDelta}
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-bold text-sm text-teal-700">{p.fish || 0} 🐟</span>
                         </div>
-                        <span className="font-bold text-sm text-teal-700">{p.fish || 0} 🐟</span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -1608,13 +1727,13 @@ export default function App() {
 
             <div className="bg-gradient-to-br from-amber-300 via-yellow-400 to-orange-400 rounded-3xl p-5 text-center shadow-lg border-2 border-white">
               <span className="text-xs font-bold uppercase tracking-widest text-amber-900 flex items-center justify-center gap-1">
-                <Sparkles size={14} /> Campeão(ã)
+                <Sparkles size={14} /> {winners.length > 1 ? 'Campeões (empate!)' : 'Campeão(ã)'}
               </span>
-              <h3 className="text-3xl font-extrabold text-slate-900 mt-1">
-                {sortedByFish[0]?.name || '---'}
+              <h3 className="text-3xl font-extrabold text-slate-900 mt-1 leading-tight">
+                {winners.length ? winners.map((w) => w.name).join(' & ') : '---'}
               </h3>
               <p className="font-bold text-amber-950 mt-1">
-                {sortedByFish[0]?.fish || 0} 🐟 (menos peixes!)
+                {minFish} 🐟 (menos peixes!)
               </p>
             </div>
 
@@ -1623,20 +1742,25 @@ export default function App() {
                 Classificação Final
               </h4>
               <div className="space-y-2">
-                {sortedByFish.map((p, idx) => (
-                  <div
-                    key={p.id}
-                    className="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-100"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-bold text-sm w-6 text-center text-teal-700">
-                        {idx + 1}º
-                      </span>
-                      <span className="font-bold text-sm text-slate-800">{p.name}</span>
+                {sortedByFish.map((p) => {
+                  const rank = rankOf(p);
+                  return (
+                    <div
+                      key={p.id}
+                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl border ${
+                        rank === 1 ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="font-bold text-sm w-6 text-center text-teal-700">
+                          {rank === 1 ? '👑' : `${rank}º`}
+                        </span>
+                        <span className="font-bold text-sm text-slate-800">{p.name}</span>
+                      </div>
+                      <span className="font-bold text-sm text-teal-700">{p.fish || 0} 🐟</span>
                     </div>
-                    <span className="font-bold text-sm text-teal-700">{p.fish || 0} 🐟</span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
